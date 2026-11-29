@@ -29,6 +29,20 @@ server.tool()(tools.search_glossary)
 
 # TODO(宿題・基礎): get_lecture_summary も公開しよう
 
+@server.tool()
+def make_quiz(lecture: int) -> str:
+    """指定した講義の用語から確認問題を1問作り、問題文と正答を返す。
+
+    lecture には講義の回（整数）を入れる。answer は用語、related は関連用語。
+    エージェントは出題時に answer を表示せず、問題文だけを提示する。
+    """
+    available = sorted({e["lecture"] for e in tools.load_glossary()})
+    if lecture not in available:
+        return (
+            f"第{lecture}回の用語は用語集にないため、クイズを作れません。"
+            f"出題できるのは第{'・'.join(str(n) for n in available)}回です。"
+        )
+    return tools.make_quiz(lecture)
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="用語集 MCP サーバー")
