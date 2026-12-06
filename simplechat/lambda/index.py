@@ -84,48 +84,6 @@ def invoke_bedrock(**kwargs):
             use_shared_bedrock = True
     return get_shared_bedrock_client().invoke_model(**kwargs)
 
-
-# ------------------------------------------------------------
-# 発展1：Gemini API に接続する
-# MODEL_ID が gemini で始まるときだけ、Bedrock の代わりに Gemini API を呼ぶ
-# ------------------------------------------------------------
-import urllib.request
-import urllib.error
-
-GEMINI_SECRET_ARN = os.environ.get("GEMINI_SECRET_ARN", "")
-gemini_api_key = None   # 毎回読まないように、一度読んだキーを覚えておく
-
-
-def get_gemini_api_key():
-    global gemini_api_key
-    if gemini_api_key is None:
-        secrets = boto3.client("secretsmanager")
-        gemini_api_key = secrets.get_secret_value(SecretId=GEMINI_SECRET_ARN)["SecretString"]
-    return gemini_api_key
-
-
-def call_gemini(messages):
-    # 画面との会話履歴の役割は user / assistant。Gemini に送るときだけ assistant を model に変える
-    contents = [{"role": "model" if m["role"] == "assistant" else "user",
-                 "parts": [{"text": m["content"]}]} for m in messages]
-    body = {"contents": contents,
-            "generationConfig": {"maxOutputTokens": 512, "temperature": 0.7, "topP": 0.9}}
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_ID}:generateContent"
-    request = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json", "x-goog-api-key": get_gemini_api_key()},
-        method="POST")
-    try:
-        with urllib.request.urlopen(request, timeout=25) as response:
-            data = json.loads(response.read())
-    except urllib.error.HTTPError as error:
-        # 401・403・404・429 などのときは、返ってきた理由をログに残す（キーは書かない）
-        print("Gemini error:", error.code, error.read().decode("utf-8", "replace"))
-        raise
-    print("Gemini response:", json.dumps(data, ensure_ascii=False))
-    return data["candidates"][0]["content"]["parts"][0]["text"]
-
 # 1 回のリクエストで受け付ける量の上限（Bedrock の料金が増えすぎないようにする）
 MAX_MESSAGE_CHARS = 4000     # 1 つのメッセージの文字数
 MAX_HISTORY_MESSAGES = 20    # モデルに送る会話の履歴の数（古いものから捨てる）
@@ -214,16 +172,6 @@ def lambda_handler(event, context):
             "role": "user",
             "content": message
         })
-
-        # 発展1：MODEL_ID が gemini で始まるときは Gemini API を呼んで、ここで返す
-        if MODEL_ID.startswith("gemini"):
-            assistant_response = call_gemini(messages)
-            messages.append({"role": "assistant", "content": assistant_response})
-            return make_response(200, {
-                "success": True,
-                "response": assistant_response,
-                "conversationHistory": messages
-            })
 
         # Nova Liteモデル用のリクエストペイロードを構築
         # 会話履歴を含める
