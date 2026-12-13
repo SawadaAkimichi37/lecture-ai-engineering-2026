@@ -23,7 +23,10 @@
 
 <!-- 基礎・実装・発展のどれか1つに取り組めば完了です。 -->
 
-- 取り組んだレベル：基礎 / 実装 / 発展
-- やったこと：
+- 取り組んだレベル：発展
+- やったこと：lectures/08/gate.yml を .github/workflows/gate.yml として lec08 に置き、Actions の secret に GEMINI_API_KEY を登録した。lec08-gate-test ブランチで出典の指示を1行消してコミットし、lec08 への PR（#10）を出した。✗ を確かめたあと git revert で戻した。
 - 結果：
+  - ✗ のとき：段階0は 31 passed で成功。段階1で3件とも出典 ✗・根拠の回 ✗ になり、終了コード 1 で品質ゲートのチェックが失敗した。手元の STEP 2 と同じ結果。
+  - ✓ のとき：git revertで差分が 0 になり、品質ゲートのチェックが成功した（All checks have passed）。PR はマージせずに閉じた。
 - 気づき・疑問：
+  - 手元で回せるゲートを用意できれば、GitHub の PR のチェックにもそのまま使えると分かった。手順もシンプルで、API キーを Actions の secret として GitHub に渡し、いつ動かすか（on: pull_request）を決め、実行したいコマンドを gate.yml の run に並べて、それぞれに name を付けるだけだった。
